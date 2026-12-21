@@ -1864,6 +1864,9 @@ var COMPONENTS = [
     num: '05',
     name: 'Article',
     optionMap: [
+      // colorPreset: per-item colors applied when the option is turned on (dark text reads better on orange)
+      { key: 'showRegionTitle', label: 'Region Title', default: false,
+        colorPreset: { articleNumber: '#0c0c0c', articleStatLabel: '#0c0c0c' } },
       { key: 'statCount', label: 'Stats Count', type: 'select', default: '3', choices: [
         { label: '3', value: '3' }, { label: '4', value: '4' }, { label: '5', value: '5' }
       ]}
@@ -1879,12 +1882,27 @@ var COMPONENTS = [
         { num: '75%', label: 'Adipiscing' },
         { num: '120%', label: 'Eiusmod Tempor' }
       ];
+      var labelSize = opts.showRegionTitle ? 12 : 11;
+      var regionHtml = opts.showRegionTitle ? `<p mc:edit="article_region"
+               style="margin: 0 0 12px 0; font-size: 22px; font-weight: 700; font-family: Arial, sans-serif; line-height: 1.2;" data-color="articleRegion">
+              IoTMart Global
+            </p>
+            <table border="0" cellpadding="0" cellspacing="0">
+              <tr>
+                <td width="40" height="3" bgcolor="#0c0c0c" data-color="articleRegionAccent"
+                    style="width: 40px; height: 3px; font-size: 0; line-height: 0;"></td>
+              </tr>
+              <tr>
+                <td height="28" style="height: 28px; font-size: 0; line-height: 0;">&nbsp;</td>
+              </tr>
+            </table>
+            ` : '';
       var statsHtml = '';
       for (var i = 0; i < count; i++) {
         var s = defaultStats[i];
         var isLast = (i === count - 1);
         statsHtml += '<p mc:edit="article_num' + (i+1) + '"\n               style="margin: 0 0 6px 0; font-size: 26px; font-weight: 300; font-family: Arial, sans-serif; line-height: 1;" data-color="articleNumber">\n              ' + s.num + '\n            </p>\n';
-        statsHtml += '<p mc:edit="article_label' + (i+1) + '"\n               style="margin: 0' + (isLast ? '' : ' 0 24px 0') + '; font-size: 11px; font-family: Arial, sans-serif; letter-spacing: 0.5px;" data-color="articleStatLabel">\n              ' + s.label + '\n            </p>\n';
+        statsHtml += '<p mc:edit="article_label' + (i+1) + '"\n               style="margin: 0' + (isLast ? '' : ' 0 24px 0') + '; font-size: ' + labelSize + 'px; font-family: Arial, sans-serif; letter-spacing: 0.5px;" data-color="articleStatLabel">\n              ' + s.label + '\n            </p>\n';
       }
       return `<table border="0" cellpadding="0" cellspacing="0" width="750" class="split-table" style="width: 750px;">
   <tr>
@@ -1894,7 +1912,7 @@ var COMPONENTS = [
         <tr valign="top">
           <td width="220" align="left" valign="top" class="article-stats-td" bgcolor="#F39800"
               style="width: 220px; padding: 32px 24px;" data-color="articleStatsBg">
-            ${statsHtml}
+            ${regionHtml}${statsHtml}
           </td>
           <td width="450" align="left" valign="top" class="article-body-td" bgcolor="#ffffff"
               style="width: 450px; padding: 24px;" data-color="articleBodyBg">
@@ -1925,6 +1943,8 @@ var COMPONENTS = [
     colorMap: [
       { label: 'Outer BG', key: 'articleOuterBg', type: 'bg', default: '#f6f7f9' },
       { label: 'Stats BG', key: 'articleStatsBg', type: 'bg', default: 'rgba(243,152,0,0.8)' },
+      { label: 'Region Title', key: 'articleRegion', type: 'color', default: '#0c0c0c', optionGate: 'showRegionTitle' },
+      { label: 'Region Accent', key: 'articleRegionAccent', type: 'bg', default: '#0c0c0c', optionGate: 'showRegionTitle' },
       { label: 'Number', key: 'articleNumber', type: 'color', default: '#ffffff' },
       { label: 'Stat Label', key: 'articleStatLabel', type: 'color', default: '#FFE8C0' },
       { label: 'Body Area BG', key: 'articleBodyBg', type: 'bg', default: 'rgba(255,255,255,0.8)' },
@@ -3406,11 +3426,25 @@ function resetBuilderItemColor(uid, key) {
   if (window.Collab) Collab.markUnsaved();
 }
 
+// Options may carry a colorPreset: fill it in when turned on (never over a color the user picked),
+// and take it back out when turned off unless the user has changed it since.
+function _applyOptionColorPreset(item, key, val) {
+  const comp = COMPONENTS.find(c => c.id === item.compId);
+  const opt = comp && comp.optionMap ? comp.optionMap.find(o => o.key === key) : null;
+  if (!opt || !opt.colorPreset) return;
+  if (!item.colorOverrides) item.colorOverrides = {};
+  Object.entries(opt.colorPreset).forEach(([k, hex]) => {
+    if (val && item.colorOverrides[k] === undefined) item.colorOverrides[k] = hex;
+    else if (!val && item.colorOverrides[k] === hex) delete item.colorOverrides[k];
+  });
+}
+
 function setBuilderOption(uid, key, val) {
   const item = builderStack.find(i => i.uid === uid);
   if (!item) return;
   if (!item.options) item.options = {};
   item.options[key] = val;
+  _applyOptionColorPreset(item, key, val);
   if (val === true) {
     const comp = COMPONENTS.find(c => c.id === item.compId);
     if (comp && comp.optionMap) {
